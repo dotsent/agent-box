@@ -1,10 +1,14 @@
 # agent-box
 
-Run Codex, Pi, Claude Code, or a Bash shell in Docker on macOS with OrbStack. Docker Compose builds the image on first use and reuses it on later runs. Each agent runs in its own service container.
+Run Codex, Pi, Claude Code, or a Bash shell with Docker Compose. Compose builds the image on first use and reuses it on later runs. Each agent runs in its own service container.
+
+## Requirements
+
+Use Bash, the `docker compose` CLI, and a Docker-compatible engine that runs Linux containers and supports BuildKit. The active Docker context must have access to the paths you configure as bind mounts. [BuildKit](https://docs.docker.com/build/buildkit/) · [Bind mounts](https://docs.docker.com/engine/storage/bind-mounts/)
 
 ## Install
 
-With OrbStack running, install directly from GitHub using [mise bootstrap](https://mise.jdx.dev/bootstrap/from-repository.html).
+Install directly from GitHub using [mise bootstrap](https://mise.jdx.dev/bootstrap/from-repository.html).
 
 ```bash
 mise bootstrap --from https://github.com/dotsent/agent-box.git \
