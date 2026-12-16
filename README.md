@@ -94,3 +94,7 @@ services:
 ```
 
 If the file already has a `codex` section with volumes, add `build` alongside `volumes` in that section. Remove `no_cache` to restore normal cache reuse.
+
+## License
+
+`agent-box` is available under the [MIT License](LICENSE). The agents and the base image retain their respective licenses and terms.
