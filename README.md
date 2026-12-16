@@ -1,0 +1,96 @@
+# agent-box
+
+Run Codex, Pi, Claude Code, or a Bash shell in Docker on macOS with OrbStack. Docker Compose builds the image on first use and reuses it on later runs. Each agent runs in its own service container.
+
+## Install
+
+With OrbStack running, execute these commands from the repository root.
+
+```bash
+./agent-box/install
+export PATH="$HOME/.local/bin:$PATH"
+
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/agent-box"
+cp -n "$config_dir/.env.example" "$config_dir/.env"
+```
+
+In `.env`, set a version for each agent you want to install. Use `latest` or an exact npm version.
+
+```dotenv
+CODEX_VERSION=latest
+# PI_VERSION=latest
+# CLAUDE_VERSION=latest
+```
+
+A missing or empty version skips the corresponding agent. Exported shell variables take precedence over `.env`. The launcher uses your current host username and UID. Set `AGENT_BOX_USER` in `.env` to choose a different username inside the container.
+
+## Run
+
+```bash
+agent-box codex
+codex exec "Run the tests and summarize the results"
+agent-box pi  # Requires PI_VERSION in .env.
+agent-box claude  # Requires CLAUDE_VERSION in .env.
+agent-box
+```
+
+The installed `codex` symlink points to `agent-box`, which uses the symlink's name as the command. The Codex alias disables TTY allocation for `exec` and `app-server` and forwards `OPENAI_API_KEY` when exported. To pass an environment variable explicitly, use `agent-box -e NAME codex`. With no command, `agent-box` opens Bash. Build and startup messages go to stderr.
+
+To add the same shortcuts for Pi or Claude Code, create symlinks next to the installed launcher.
+
+```bash
+ln -s agent-box "$HOME/.local/bin/pi"
+ln -s agent-box "$HOME/.local/bin/claude"
+```
+
+Codex mounts your existing `~/.codex` directory, or the host path set by `CODEX_HOME`, into the container user's home. This shares the config and file-based session state with your host Codex. The source directory must already exist. Codex uses `danger-full-access` inside the container.
+
+To pass an exported Anthropic API key, run `agent-box -e ANTHROPIC_API_KEY claude`. Claude Code uses the version selected at build time. [Claude Code setup](https://code.claude.com/docs/en/setup)
+
+## Override Compose locally
+
+Create `compose.local.yaml` next to the installed `compose.yaml`. The launcher loads the local file second, so it can add or override settings under the same service name. For volumes, a new container target adds a mount and a matching target updates the existing mount.
+
+For example, give Codex access to a project by using the same path on both sides of the mount.
+
+```yaml
+services:
+  codex:
+    volumes:
+      - type: bind
+        source: ${HOME}/projects/myapp
+        target: ${HOME}/projects/myapp
+        bind:
+          create_host_path: false
+```
+
+Run `agent-box codex` from `~/projects/myapp`. The built-in services use `/workspace` when your current host path is unavailable inside the container. Use the same mount under `pi` or `claude` to give that agent access to the project.
+
+## Layout and updates
+
+| Default location | Contents |
+| --- | --- |
+| `~/.local/bin/` | `agent-box` and the `codex` shim |
+| `~/.config/agent-box/` | Base `compose.yaml`, optional `.env` and `compose.local.yaml` |
+| `~/.local/share/agent-box/image/` | Dockerfile and image build context |
+
+The installer honors `XDG_CONFIG_HOME` and `XDG_DATA_HOME`. Set `AGENT_BOX_BIN_DIR` to choose another executable directory.
+
+Run `./agent-box/install` again to update the launcher and installed files. Your `.env` and `compose.local.yaml` carry forward. Change a version in `.env` and run the agent again to select the corresponding image.
+
+## Force a rebuild
+
+```bash
+agent-box --build codex
+```
+
+Compose can reuse cached build layers, including the npm installation. To rebuild from scratch and resolve `latest` again, add `build.no_cache` to the Codex service in `compose.local.yaml` and run the same command.
+
+```yaml
+services:
+  codex:
+    build:
+      no_cache: true
+```
+
+If the file already has a `codex` section with volumes, add `build` alongside `volumes` in that section. Remove `no_cache` to restore normal cache reuse.
