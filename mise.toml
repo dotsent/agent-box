@@ -1,0 +1,3 @@
+[tasks.bootstrap]
+description = "Install agent-box and the Codex shim"
+run = "./install"

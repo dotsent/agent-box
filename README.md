@@ -4,10 +4,17 @@ Run Codex, Pi, Claude Code, or a Bash shell in Docker on macOS with OrbStack. Do
 
 ## Install
 
-With OrbStack running, execute these commands from the repository root.
+With OrbStack running, install directly from GitHub using [mise bootstrap](https://mise.jdx.dev/bootstrap/from-repository.html).
 
 ```bash
-./agent-box/install
+mise bootstrap --from https://github.com/dotsent/agent-box.git \
+  --from-dir "${XDG_DATA_HOME:-$HOME/.local/share}/mise/agent-box" \
+  --only task
+```
+
+From an existing clone, run `./install` in the repository root. After either installation, add the executable directory to your path and copy the example settings.
+
+```bash
 export PATH="$HOME/.local/bin:$PATH"
 
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/agent-box"
@@ -76,7 +83,7 @@ Run `agent-box codex` from `~/projects/myapp`. The built-in services use `/works
 
 The installer honors `XDG_CONFIG_HOME` and `XDG_DATA_HOME`. Set `AGENT_BOX_BIN_DIR` to choose another executable directory.
 
-Run `./agent-box/install` again to update the launcher and installed files. Your `.env` and `compose.local.yaml` carry forward. Change a version in `.env` and run the agent again to select the corresponding image.
+Add `--update` to the mise bootstrap command to fetch the latest repository changes and run the installer again. From a local clone, pull the changes and rerun `./install`. Your `.env` and `compose.local.yaml` carry forward. Change a version in `.env` and run the agent again to select the corresponding image.
 
 ## Force a rebuild
 

@@ -63,7 +63,7 @@ if (( $# == 0 )); then
 fi
 
 if [[ ! -r $config ]]; then
-    printf 'Cannot read %s. Run ./agent-box/install from the repository root.\n' "$config" >&2
+    printf 'Cannot read %s. Run ./install from the agent-box checkout.\n' "$config" >&2
     exit 1
 fi
 
