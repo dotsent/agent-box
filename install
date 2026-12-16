@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source_dir="$(cd -- "$(dirname "$0")" && pwd -P)"
+config="${AGENT_BOX_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/agent-box/compose.yaml}"
+config_dir="$(dirname "$config")"
+image_dir="${XDG_DATA_HOME:-$HOME/.local/share}/agent-box/image"
+bin_dir="${AGENT_BOX_BIN_DIR:-$HOME/.local/bin}"
+
+mkdir -p -- "$bin_dir" "$config_dir" "$image_dir"
+install -m 644 "$source_dir/image/Dockerfile" "$source_dir/image/.dockerignore" "$image_dir/"
+install -m 755 "$source_dir/image/codex" "$image_dir/codex"
+install -m 644 "$source_dir/.env.example" "$config_dir/.env.example"
+
+install_with_backup() {
+    local source="$1" destination="$2" mode="$3" backup
+    if [[ -f $destination ]] && ! cmp -s "$source" "$destination"; then
+        backup="$(mktemp "${destination}.XXXXXXXX")"
+        cp -p -- "$destination" "$backup"
+        printf 'Previous file backed up to %s\n' "$backup"
+    fi
+    install -m "$mode" "$source" "$destination"
+}
+
+install_with_backup "$source_dir/compose.yaml" "$config" 644
+install_with_backup "$source_dir/bin/agent-box" "$bin_dir/agent-box" 755
+
+shim="$bin_dir/codex"
+target="$(readlink "$source_dir/bin/codex")"
+if [[ ! -L $shim || $(readlink "$shim") != "$target" ]]; then
+    if [[ -e $shim || -L $shim ]]; then
+        backup="$(mktemp "${shim}.XXXXXXXX")"
+        mv -- "$shim" "$backup"
+        printf 'Previous file backed up to %s\n' "$backup"
+    fi
+    ln -s "$target" "$shim"
+fi

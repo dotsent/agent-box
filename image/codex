@@ -1,0 +1,2 @@
+#!/usr/bin/env bash
+exec /opt/codex/bin/codex -c 'sandbox_mode="danger-full-access"' "$@"

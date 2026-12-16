@@ -1,0 +1,38 @@
+name: agent-box
+
+services:
+  shell:
+    image: agent-box:${CODEX_VERSION:+codex-${CODEX_VERSION}-}${PI_VERSION:+pi-${PI_VERSION}-}${CLAUDE_VERSION:+claude-${CLAUDE_VERSION}-}${AGENT_BOX_USER:-${AGENT_BOX_HOST_USER:-dev}}-u${AGENT_BOX_HOST_UID:-501}
+    pull_policy: never
+    build:
+      context: ${AGENT_BOX_BUILD_CONTEXT:-${XDG_DATA_HOME:-${HOME}/.local/share}/agent-box/image}
+      args:
+        CODEX_VERSION: "${CODEX_VERSION:-}"
+        PI_VERSION: "${PI_VERSION:-}"
+        CLAUDE_VERSION: "${CLAUDE_VERSION:-}"
+        AGENT_BOX_USER: ${AGENT_BOX_USER:-${AGENT_BOX_HOST_USER:-dev}}
+        HOST_UID: ${AGENT_BOX_HOST_UID:-501}
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 512
+    mem_limit: 4g
+
+  codex:
+    extends:
+      service: shell
+    volumes:
+      - type: bind
+        source: ${CODEX_HOME:-${HOME}/.codex}
+        target: /home/${AGENT_BOX_USER:-${AGENT_BOX_HOST_USER:-dev}}/.codex
+        bind:
+          create_host_path: false
+
+  pi:
+    extends:
+      service: shell
+
+  claude:
+    extends:
+      service: shell
+    environment:
+      DISABLE_AUTOUPDATER: "1"

@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+config="${AGENT_BOX_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/agent-box/compose.yaml}"
+compose=(docker compose --file "$config")
+up_args=(up -d --no-deps)
+exec_args=(exec)
+tty=true
+
+invoked_as=${0##*/}
+if [[ $invoked_as != agent-box ]]; then
+    if [[ $invoked_as == codex ]]; then
+        case "${1:-}" in
+            exec|e|app-server) tty=false ;;
+        esac
+        if [[ -n ${OPENAI_API_KEY:-} ]]; then
+            exec_args+=(-e OPENAI_API_KEY)
+        fi
+    fi
+    set -- -- "$invoked_as" "$@"
+fi
+
+while (( $# )); do
+    case "$1" in
+        -h|--help)
+            printf 'Usage\n  agent-box [--build] [-T] [-e NAME] [--] [command [args...]]\n'
+            printf 'The default command is bash. Use -T to disable the TTY and -e to pass an environment variable.\n'
+            printf 'Use --build to rebuild the image before starting the container.\n'
+            printf 'Configuration file is %s.\n' "$config"
+            printf 'Put local overrides in compose.local.yaml next to this file.\n'
+            printf 'Set CODEX_VERSION, PI_VERSION, or CLAUDE_VERSION in .env to enable the matching agent.\n'
+            exit 0
+            ;;
+        -T)
+            tty=false
+            ;;
+        --build)
+            up_args+=(--build)
+            ;;
+        -e)
+            if [[ ! ${2:-} =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]]; then
+                printf 'Option -e requires an environment variable name.\n' >&2
+                exit 2
+            fi
+            exec_args+=(-e "$2")
+            shift
+            ;;
+        --)
+            shift
+            break
+            ;;
+        -*)
+            printf 'Unknown agent-box option %s.\n' "$1" >&2
+            exit 2
+            ;;
+        *) break ;;
+    esac
+    shift
+done
+
+if (( $# == 0 )); then
+    set -- bash
+fi
+
+if [[ ! -r $config ]]; then
+    printf 'Cannot read %s. Run ./agent-box/install from the repository root.\n' "$config" >&2
+    exit 1
+fi
+
+config_dir="$(dirname "$config")"
+env_file="$config_dir/.env"
+if [[ ! -f $env_file ]]; then
+    env_file=/dev/null
+fi
+compose+=(--env-file "$env_file")
+
+local_config="$config_dir/compose.local.yaml"
+if [[ -f $local_config && ! $local_config -ef $config ]]; then
+    compose+=(--file "$local_config")
+fi
+
+AGENT_BOX_HOST_UID="${AGENT_BOX_HOST_UID:-$(id -u)}"
+AGENT_BOX_HOST_USER="$(id -un)"
+export AGENT_BOX_HOST_UID AGENT_BOX_HOST_USER
+
+service=shell
+services=$("${compose[@]}" config --services)
+if [[ $'\n'$services$'\n' == *$'\n'"$1"$'\n'* ]]; then
+    service=$1
+fi
+
+case "$service" in
+    codex) version_var=CODEX_VERSION ;;
+    pi) version_var=PI_VERSION ;;
+    claude) version_var=CLAUDE_VERSION ;;
+    *) version_var= ;;
+esac
+if [[ -n $version_var ]]; then
+    version=$("${compose[@]}" config --environment | sed -n "s/^${version_var}=//p")
+    if [[ -z $version ]]; then
+        printf '%s is disabled. Set %s in %s/.env to enable it.\n' "$service" "$version_var" "$config_dir" >&2
+        exit 1
+    fi
+fi
+
+printf 'Starting %s. The first run may build the image.\n' "$service" >&2
+"${compose[@]}" --progress plain "${up_args[@]}" "$service" 2>&1 |
+    awk '
+        /^[[:blank:]]+(Container|Image|Network|Volume) / { sub(/^[[:blank:]]+/, "") }
+        { print; fflush() }
+    ' >&2
+
+if [[ $tty == false || ! -t 0 || ! -t 1 ]]; then
+    exec_args+=(-T)
+fi
+
+exec "${compose[@]}" "${exec_args[@]}" "$service" bash -c '
+    host_workdir=$1
+    shift
+    if [[ -d $host_workdir ]]; then
+        cd -- "$host_workdir" || exit
+    fi
+    exec -- "$@"
+' agent-box "$PWD" "$@"
