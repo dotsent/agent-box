@@ -153,14 +153,22 @@ fi
 
 command=(bash -c '
     host_workdir=$1
-    shift
+    mode=$2
+    shift 2
     if [[ -d $host_workdir ]]; then
         cd -- "$host_workdir" || exit
+    elif [[ -n $mode ]]; then
+        printf "Working directory %s is unavailable in the container. Check the project bind mount.\n" "$host_workdir" >&2
+        exit 1
     fi
     exec -- "$@"
-' agent-box "$host_workdir" "$@")
+' agent-box "$host_workdir" "$mode" "$@")
 
-printf 'Starting %s. The first run may build the image.\n' "$service" >&2
+if [[ -n $mode ]]; then
+    printf 'Starting %s in %s (%s mode). The first run may build the image.\n' "$service" "$host_workdir" "$mode" >&2
+else
+    printf 'Starting %s. The first run may build the image.\n' "$service" >&2
+fi
 if [[ $mode == once ]]; then
     exec "${compose[@]}" --progress plain "${run_args[@]}" "${command_args[@]}" "$service" "${command[@]}"
 fi

@@ -91,7 +91,7 @@ services:
           create_host_path: false
 ```
 
-Run `agent-box codex` from `~/projects/myapp`. The built-in services use `/workspace` when your current host path is unavailable inside the container. Use the same mount under `pi` or `claude` to give that agent access to the project.
+Run `agent-box codex` from `~/projects/myapp`. With `AGENT_BOX_MODE` unset, built-in services fall back to `/workspace` when the current host path is unavailable inside the container. In `once` and `project` mode, an unavailable working directory is reported before starting the agent. Use the same mount under `pi` or `claude` to give that agent access to the project.
 
 ## Layout and updates
 
