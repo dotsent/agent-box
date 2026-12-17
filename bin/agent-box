@@ -31,7 +31,7 @@ while (( $# )); do
             printf 'Configuration file is %s.\n' "$config"
             printf 'Put local overrides in compose.local.yaml next to this file.\n'
             printf 'Set CODEX_VERSION, PI_VERSION, or CLAUDE_VERSION in .env to enable the matching agent.\n'
-            printf 'Set AGENT_BOX_MODE to once or project to mount the working directory.\n'
+            printf 'Set AGENT_BOX_MODE to once or project to mount a Git project or AGENT_BOX_PROJECT_DIR.\n'
             exit 0
             ;;
         -T)
@@ -83,7 +83,12 @@ case "$mode" in
     '') ;;
     once|project)
         host_workdir="$(pwd -P)"
-        project_dir="$(cd -- "${AGENT_BOX_PROJECT_DIR:-$host_workdir}" >/dev/null && pwd -P)"
+        project_dir="${AGENT_BOX_PROJECT_DIR:-}"
+        if [[ -z $project_dir ]] && ! project_dir="$(git -C "$host_workdir" rev-parse --show-toplevel 2>/dev/null)"; then
+            printf 'No Git project found. Set AGENT_BOX_PROJECT_DIR to the directory to mount.\n' >&2
+            exit 1
+        fi
+        project_dir="$(cd -- "$project_dir" >/dev/null && pwd -P)"
         if [[ $host_workdir != "$project_dir" && $host_workdir != "${project_dir%/}/"* ]]; then
             printf 'Working directory must be inside %s.\n' "$project_dir" >&2
             exit 1
