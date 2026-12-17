@@ -88,9 +88,20 @@ AGENT_BOX_MODE = "project"
 AGENT_BOX_PROJECT_DIR = "{{config_root}}"
 ```
 
-In `project` mode, each project gets its own Compose project and reusable service containers. In `once` mode, each command gets a container that is removed when the command exits. Both modes bind-mount the project directory at the same path for the built-in services and preserve the working directory inside it. If you omit `AGENT_BOX_PROJECT_DIR`, the launcher uses the root of your current Git worktree. For a project without Git, set `AGENT_BOX_PROJECT_DIR` explicitly. Choose a directory other than your home or one of its parents.
+In `project` mode, each project gets its own Compose project and reusable service containers. In `once` mode, each command gets a container that is removed when the command exits. Both modes bind-mount the project directory at the same path for the built-in services and preserve the working directory inside it. If you omit `AGENT_BOX_PROJECT_DIR`, the launcher uses the root of your current Git worktree or looks up the current directory in `workspaces.txt`. Choose a directory other than your home or one of its parents.
 
-With `AGENT_BOX_MODE` unset, Codex uses `once` inside a Git worktree or when `AGENT_BOX_PROJECT_DIR` is set. Other launches use the shared service containers and the mounts from the Compose configuration. Set `AGENT_BOX_MODE=shared` to select shared mode explicitly. The same shim commands work in each mode, including `codex resume --last`. Local Compose overrides take precedence over the project mount settings.
+With `AGENT_BOX_MODE` unset, Codex uses `once` when the launcher finds a project directory. Other launches use the shared service containers and the mounts from the Compose configuration. Set `AGENT_BOX_MODE=shared` to select shared mode explicitly. The same shim commands work in each mode, including `codex resume --last`. Local Compose overrides take precedence over the project mount settings.
+
+## Allow automatic mounts for folders without Git
+
+Create `workspaces.txt` next to the installed `compose.yaml` and add one absolute path or `~/` path per line. Blank lines and lines beginning with `#` are ignored.
+
+```text
+~/Temp/orca-floating-ws
+~/scratch/notes
+```
+
+When you start Codex in a listed folder or one of its subdirectories, the launcher mounts the most specific matching folder for that launch. For an Orca Floating Workspace, select the same folder under **Settings → Floating Workspace → Terminal Directory**. Keep context-specific mounts in this list and remove any corresponding permanent bind mounts from `compose.local.yaml`.
 
 ## Override Compose locally
 
@@ -116,7 +127,7 @@ Run `agent-box codex` from `~/projects/myapp`. In shared mode, built-in services
 | Default location | Contents |
 | --- | --- |
 | `~/.local/bin/` | `agent-box` and the `codex` shim |
-| `~/.config/agent-box/` | Base `compose.yaml`, optional `.env` and `compose.local.yaml` |
+| `~/.config/agent-box/` | Base `compose.yaml`, optional `.env`, `compose.local.yaml`, and `workspaces.txt` |
 | `~/.local/share/agent-box/image/` | Dockerfile and image build context |
 
 The installer honors `XDG_CONFIG_HOME` and `XDG_DATA_HOME`. Set `AGENT_BOX_BIN_DIR` to choose another executable directory.

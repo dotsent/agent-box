@@ -34,7 +34,8 @@ while (( $# )); do
             printf 'Configuration file is %s.\n' "$config"
             printf 'Put local overrides in compose.local.yaml next to this file.\n'
             printf 'Set CODEX_VERSION, PI_VERSION, or CLAUDE_VERSION in .env to enable the matching agent.\n'
-            printf 'Codex uses once mode in a Git project by default. Set AGENT_BOX_MODE to once, project, or shared.\n'
+            printf 'Codex uses once mode in a Git project or a directory listed in workspaces.txt.\n'
+            printf 'Set AGENT_BOX_MODE to once, project, or shared to select a mode explicitly.\n'
             exit 0
             ;;
         -T)
@@ -91,18 +92,37 @@ compose+=(--env-file "$env_file")
 
 host_workdir="$PWD"
 project_dir="${AGENT_BOX_PROJECT_DIR:-}"
-if [[ -z $mode && $1 == codex ]]; then
-    if [[ -n $project_dir ]] || project_dir="$(git -C "$host_workdir" rev-parse --show-toplevel 2>/dev/null)"; then
-        mode=once
+workspace_list="$config_dir/workspaces.txt"
+if [[ -z $project_dir && ( $mode == once || $mode == project || ( -z $mode && $1 == codex ) ) ]]; then
+    project_dir="$(git -C "$host_workdir" rev-parse --show-toplevel 2>/dev/null)" || project_dir=
+    if [[ -z $project_dir && -f $workspace_list ]]; then
+        physical_workdir="$(pwd -P)"
+        while IFS= read -r entry || [[ -n $entry ]]; do
+            entry=${entry%$'\r'}
+            case "$entry" in
+                '~/'*) entry="$HOME/${entry:2}" ;;
+                /*) ;;
+                *) continue ;;
+            esac
+            if candidate="$(cd -- "$entry" 2>/dev/null && pwd -P)" &&
+                [[ $physical_workdir == "$candidate" || $physical_workdir == "${candidate%/}/"* ]] &&
+                (( ${#candidate} > ${#project_dir} )); then
+                project_dir=$candidate
+            fi
+        done < "$workspace_list"
     fi
+fi
+
+if [[ -z $mode && $1 == codex && -n $project_dir ]]; then
+    mode=once
 fi
 
 case "$mode" in
     ''|shared) mode= ;;
     once|project)
         host_workdir="$(pwd -P)"
-        if [[ -z $project_dir ]] && ! project_dir="$(git -C "$host_workdir" rev-parse --show-toplevel 2>/dev/null)"; then
-            printf 'No Git project found. Set AGENT_BOX_PROJECT_DIR to the directory to mount.\n' >&2
+        if [[ -z $project_dir ]]; then
+            printf 'No workspace found. Add a directory to %s or set AGENT_BOX_PROJECT_DIR.\n' "$workspace_list" >&2
             exit 1
         fi
         project_dir="$(cd -- "$project_dir" >/dev/null && pwd -P)"
