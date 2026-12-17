@@ -97,11 +97,11 @@ With `AGENT_BOX_MODE` unset, Codex uses `once` when the launcher finds a project
 Create `workspaces.txt` next to the installed `compose.yaml` and add one absolute path or `~/` path per line. Blank lines and lines beginning with `#` are ignored.
 
 ```text
-~/Temp/orca-floating-ws
+~/scratch/experiments
 ~/scratch/notes
 ```
 
-When you start Codex in a listed folder or one of its subdirectories, the launcher mounts the most specific matching folder for that launch. For an Orca Floating Workspace, select the same folder under **Settings → Floating Workspace → Terminal Directory**. Keep context-specific mounts in this list and remove any corresponding permanent bind mounts from `compose.local.yaml`.
+When you start Codex in a listed folder or one of its subdirectories, the launcher mounts the most specific matching folder for that launch. Keep context-specific mounts in this list and remove any corresponding permanent bind mounts from `compose.local.yaml`.
 
 ## Override Compose locally
 
