@@ -4,6 +4,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     git ripgrep ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
+ARG NODE_DISABLE_COMPILE_CACHE=1
 ARG CODEX_VERSION
 RUN --mount=type=bind,source=codex,target=/tmp/agent-box-codex \
     if [ -n "$CODEX_VERSION" ]; then \
