@@ -8,6 +8,7 @@ run_args=(run --rm --no-deps)
 command_args=(--interactive)
 mode="${AGENT_BOX_MODE:-}"
 tty=true
+open_shell=false
 
 invoked_as=${0##*/}
 if [[ $invoked_as != agent-box ]]; then
@@ -26,7 +27,9 @@ while (( $# )); do
     case "$1" in
         -h|--help)
             printf 'Usage\n  agent-box [--build] [-T] [-e NAME] [--] [command [args...]]\n'
+            printf '  agent-box [--build] [-T] [-e NAME] --shell <service> [bash args...]\n'
             printf 'The default command is bash. Use -T to disable the TTY and -e to pass an environment variable.\n'
+            printf 'Use --shell to run Bash in the selected service.\n'
             printf 'Use --build to rebuild the image before starting the container.\n'
             printf 'Configuration file is %s.\n' "$config"
             printf 'Put local overrides in compose.local.yaml next to this file.\n'
@@ -40,6 +43,9 @@ while (( $# )); do
         --build)
             up_args+=(--build)
             run_args+=(--build)
+            ;;
+        --shell)
+            open_shell=true
             ;;
         -e)
             if [[ ! ${2:-} =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]]; then
@@ -61,6 +67,11 @@ while (( $# )); do
     esac
     shift
 done
+
+if [[ $open_shell == true && $# -eq 0 ]]; then
+    printf 'Option --shell requires a service name.\n' >&2
+    exit 2
+fi
 
 if (( $# == 0 )); then
     set -- bash
@@ -142,6 +153,9 @@ service=shell
 services=$("${compose[@]}" config --services)
 if [[ $'\n'$services$'\n' == *$'\n'"$1"$'\n'* ]]; then
     service=$1
+elif [[ $open_shell == true ]]; then
+    printf 'Unknown Compose service %s.\n' "$1" >&2
+    exit 2
 fi
 
 case "$service" in
@@ -156,6 +170,11 @@ if [[ -n $version_var ]]; then
         printf '%s is disabled. Set %s in %s/.env to enable it.\n' "$service" "$version_var" "$config_dir" >&2
         exit 1
     fi
+fi
+
+if [[ $open_shell == true ]]; then
+    shift
+    set -- bash "$@"
 fi
 
 if [[ $tty == false || ! -t 0 || ! -t 1 ]]; then
