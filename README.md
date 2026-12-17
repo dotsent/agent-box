@@ -54,7 +54,9 @@ ln -s agent-box "$HOME/.local/bin/pi"
 ln -s agent-box "$HOME/.local/bin/claude"
 ```
 
-Codex mounts your existing `~/.codex` directory, or the host path set by `CODEX_HOME`, into the container user's home. This shares the config and file-based session state with your host Codex. The source directory must already exist. Codex uses `danger-full-access` inside the container.
+Codex mounts your existing `~/.codex` directory, or the host path set by `CODEX_HOME`, into the container user's home. This shares the config and file-based session state with your host Codex. The source directory must already exist.
+
+Codex uses its own sandbox and approval settings, including settings from the mounted configuration. Its Linux sandbox requires container support for bubblewrap and seccomp. An explicit `danger-full-access` setting gives Codex commands the container user's access to mounted files. [Codex sandbox and approvals](https://learn.chatgpt.com/docs/agent-approvals-security)
 
 To pass an exported Anthropic API key, run `agent-box -e ANTHROPIC_API_KEY claude`. Claude Code uses the version selected at build time. [Claude Code setup](https://code.claude.com/docs/en/setup)
 

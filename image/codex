@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 
 codex=/opt/codex/bin/codex
-args=(-c 'sandbox_mode="danger-full-access"')
 embedded=true
 
 for arg in "$@"; do
@@ -15,7 +14,7 @@ for arg in "$@"; do
 done
 
 if [[ $embedded == true ]] && "$codex" --help | grep -qE '^[[:space:]]+--no-daemon([[:space:]]|$)'; then
-    args+=(--no-daemon)
+    set -- --no-daemon "$@"
 fi
 
-exec "$codex" "${args[@]}" "$@"
+exec "$codex" "$@"
