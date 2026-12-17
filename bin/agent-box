@@ -4,7 +4,9 @@ set -euo pipefail
 config="${AGENT_BOX_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/agent-box/compose.yaml}"
 compose=(docker compose --file "$config")
 up_args=(up -d --no-deps)
-exec_args=(exec)
+run_args=(run --rm --no-deps)
+command_args=(--interactive)
+mode="${AGENT_BOX_MODE:-}"
 tty=true
 
 invoked_as=${0##*/}
@@ -14,7 +16,7 @@ if [[ $invoked_as != agent-box ]]; then
             exec|e|app-server) tty=false ;;
         esac
         if [[ -n ${OPENAI_API_KEY:-} ]]; then
-            exec_args+=(-e OPENAI_API_KEY)
+            command_args+=(-e OPENAI_API_KEY)
         fi
     fi
     set -- -- "$invoked_as" "$@"
@@ -29,6 +31,7 @@ while (( $# )); do
             printf 'Configuration file is %s.\n' "$config"
             printf 'Put local overrides in compose.local.yaml next to this file.\n'
             printf 'Set CODEX_VERSION, PI_VERSION, or CLAUDE_VERSION in .env to enable the matching agent.\n'
+            printf 'Set AGENT_BOX_MODE to once or project to mount the working directory.\n'
             exit 0
             ;;
         -T)
@@ -36,13 +39,14 @@ while (( $# )); do
             ;;
         --build)
             up_args+=(--build)
+            run_args+=(--build)
             ;;
         -e)
             if [[ ! ${2:-} =~ ^[a-zA-Z_][a-zA-Z0-9_]*$ ]]; then
                 printf 'Option -e requires an environment variable name.\n' >&2
                 exit 2
             fi
-            exec_args+=(-e "$2")
+            command_args+=(-e "$2")
             shift
             ;;
         --)
@@ -74,6 +78,46 @@ if [[ ! -f $env_file ]]; then
 fi
 compose+=(--env-file "$env_file")
 
+host_workdir="$PWD"
+case "$mode" in
+    '') ;;
+    once|project)
+        host_workdir="$(pwd -P)"
+        project_dir="$(cd -- "${AGENT_BOX_PROJECT_DIR:-$host_workdir}" >/dev/null && pwd -P)"
+        if [[ $host_workdir != "$project_dir" && $host_workdir != "${project_dir%/}/"* ]]; then
+            printf 'Working directory must be inside %s.\n' "$project_dir" >&2
+            exit 1
+        fi
+
+        host_home="$(cd -- "$HOME" && pwd -P)"
+        if [[ $host_home == "$project_dir" || $host_home == "${project_dir%/}/"* ]]; then
+            printf 'Choose a project directory below or outside your home directory.\n' >&2
+            exit 1
+        fi
+
+        export AGENT_BOX_PROJECT_DIR="$project_dir"
+        project_config="$config_dir/compose.project.yaml"
+        if [[ ! -r $project_config ]]; then
+            printf 'Cannot read %s. Run ./install from the agent-box checkout.\n' "$project_config" >&2
+            exit 1
+        fi
+        compose+=(--file "$project_config")
+        if [[ $mode == project ]]; then
+            if command -v sha256sum >/dev/null; then
+                project_hash="$(printf '%s' "$project_dir" | sha256sum)"
+            else
+                project_hash="$(printf '%s' "$project_dir" | shasum -a 256)"
+            fi
+            project_hash=${project_hash%% *}
+            compose+=(--project-name "agent-box-${project_hash:0:16}")
+        fi
+        ;;
+    *)
+        printf 'Unknown AGENT_BOX_MODE %s. Use once or project.\n' "$mode" >&2
+        exit 2
+        ;;
+esac
+
 local_config="$config_dir/compose.local.yaml"
 if [[ -f $local_config && ! $local_config -ef $config ]]; then
     compose+=(--file "$local_config")
@@ -103,22 +147,28 @@ if [[ -n $version_var ]]; then
     fi
 fi
 
-printf 'Starting %s. The first run may build the image.\n' "$service" >&2
-"${compose[@]}" --progress plain "${up_args[@]}" "$service" 2>&1 |
-    awk '
-        /^[[:blank:]]+(Container|Image|Network|Volume) / { sub(/^[[:blank:]]+/, "") }
-        { print; fflush() }
-    ' >&2
-
 if [[ $tty == false || ! -t 0 || ! -t 1 ]]; then
-    exec_args+=(-T)
+    command_args+=(-T)
 fi
 
-exec "${compose[@]}" "${exec_args[@]}" "$service" bash -c '
+command=(bash -c '
     host_workdir=$1
     shift
     if [[ -d $host_workdir ]]; then
         cd -- "$host_workdir" || exit
     fi
     exec -- "$@"
-' agent-box "$PWD" "$@"
+' agent-box "$host_workdir" "$@")
+
+printf 'Starting %s. The first run may build the image.\n' "$service" >&2
+if [[ $mode == once ]]; then
+    exec "${compose[@]}" --progress plain "${run_args[@]}" "${command_args[@]}" "$service" "${command[@]}"
+fi
+
+"${compose[@]}" --progress plain "${up_args[@]}" "$service" 2>&1 |
+    awk '
+        /^[[:blank:]]+(Container|Image|Network|Volume) / { sub(/^[[:blank:]]+/, "") }
+        { print; fflush() }
+    ' >&2
+
+exec "${compose[@]}" exec "${command_args[@]}" "$service" "${command[@]}"

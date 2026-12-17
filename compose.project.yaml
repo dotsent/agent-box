@@ -1,0 +1,15 @@
+services:
+  shell:
+    volumes:
+      - &workspace
+        type: bind
+        source: ${AGENT_BOX_PROJECT_DIR:?Set AGENT_BOX_PROJECT_DIR}
+        target: ${AGENT_BOX_PROJECT_DIR:?Set AGENT_BOX_PROJECT_DIR}
+        bind:
+          create_host_path: false
+  codex:
+    volumes: [*workspace]
+  pi:
+    volumes: [*workspace]
+  claude:
+    volumes: [*workspace]

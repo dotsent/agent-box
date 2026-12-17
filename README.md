@@ -58,6 +58,20 @@ Codex mounts your existing `~/.codex` directory, or the host path set by `CODEX_
 
 To pass an exported Anthropic API key, run `agent-box -e ANTHROPIC_API_KEY claude`. Claude Code uses the version selected at build time. [Claude Code setup](https://code.claude.com/docs/en/setup)
 
+## Choose a launch mode with mise
+
+Put this in the project's `mise.toml` and activate mise in your shell.
+
+```toml
+[env]
+AGENT_BOX_MODE = "project"
+AGENT_BOX_PROJECT_DIR = "{{config_root}}"
+```
+
+In `project` mode, each project gets its own Compose project and reusable service containers. In `once` mode, each command gets a container that is removed when the command exits. Both modes bind-mount the project directory at the same path for the built-in services and preserve the working directory inside it. If you omit `AGENT_BOX_PROJECT_DIR`, the current directory is used. Choose a directory other than your home or one of its parents.
+
+The same shim commands work in either mode, including `codex resume --last`. If `AGENT_BOX_MODE` is unset, the launcher uses the shared service containers and the mounts from your Compose configuration. Local Compose overrides take precedence over the project mount settings.
+
 ## Override Compose locally
 
 Create `compose.local.yaml` next to the installed `compose.yaml`. The launcher loads the local file second, so it can add or override settings under the same service name. For volumes, a new container target adds a mount and a matching target updates the existing mount.

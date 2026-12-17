@@ -23,6 +23,7 @@ install_with_backup() {
 }
 
 install_with_backup "$source_dir/compose.yaml" "$config" 644
+install_with_backup "$source_dir/compose.project.yaml" "$config_dir/compose.project.yaml" 644
 install_with_backup "$source_dir/bin/agent-box" "$bin_dir/agent-box" 755
 
 shim="$bin_dir/codex"
