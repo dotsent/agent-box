@@ -72,7 +72,7 @@ AGENT_BOX_PROJECT_DIR = "{{config_root}}"
 
 In `project` mode, each project gets its own Compose project and reusable service containers. In `once` mode, each command gets a container that is removed when the command exits. Both modes bind-mount the project directory at the same path for the built-in services and preserve the working directory inside it. If you omit `AGENT_BOX_PROJECT_DIR`, the launcher uses the root of your current Git worktree. For a project without Git, set `AGENT_BOX_PROJECT_DIR` explicitly. Choose a directory other than your home or one of its parents.
 
-The same shim commands work in either mode, including `codex resume --last`. If `AGENT_BOX_MODE` is unset, the launcher uses the shared service containers and the mounts from your Compose configuration. Local Compose overrides take precedence over the project mount settings.
+With `AGENT_BOX_MODE` unset, Codex uses `once` inside a Git worktree or when `AGENT_BOX_PROJECT_DIR` is set. Other launches use the shared service containers and the mounts from the Compose configuration. Set `AGENT_BOX_MODE=shared` to select shared mode explicitly. The same shim commands work in each mode, including `codex resume --last`. Local Compose overrides take precedence over the project mount settings.
 
 ## Override Compose locally
 
@@ -91,7 +91,7 @@ services:
           create_host_path: false
 ```
 
-Run `agent-box codex` from `~/projects/myapp`. With `AGENT_BOX_MODE` unset, built-in services fall back to `/workspace` when the current host path is unavailable inside the container. In `once` and `project` mode, an unavailable working directory is reported before starting the agent. Use the same mount under `pi` or `claude` to give that agent access to the project.
+Run `agent-box codex` from `~/projects/myapp`. In shared mode, built-in services fall back to `/workspace` when the current host path is unavailable inside the container. In `once` and `project` mode, an unavailable working directory is reported before starting the agent. Use the same mount under `pi` or `claude` to give that agent access to the project.
 
 ## Layout and updates
 

@@ -31,7 +31,7 @@ while (( $# )); do
             printf 'Configuration file is %s.\n' "$config"
             printf 'Put local overrides in compose.local.yaml next to this file.\n'
             printf 'Set CODEX_VERSION, PI_VERSION, or CLAUDE_VERSION in .env to enable the matching agent.\n'
-            printf 'Set AGENT_BOX_MODE to once or project to mount a Git project or AGENT_BOX_PROJECT_DIR.\n'
+            printf 'Codex uses once mode in a Git project by default. Set AGENT_BOX_MODE to once, project, or shared.\n'
             exit 0
             ;;
         -T)
@@ -79,11 +79,17 @@ fi
 compose+=(--env-file "$env_file")
 
 host_workdir="$PWD"
+project_dir="${AGENT_BOX_PROJECT_DIR:-}"
+if [[ -z $mode && $1 == codex ]]; then
+    if [[ -n $project_dir ]] || project_dir="$(git -C "$host_workdir" rev-parse --show-toplevel 2>/dev/null)"; then
+        mode=once
+    fi
+fi
+
 case "$mode" in
-    '') ;;
+    ''|shared) mode= ;;
     once|project)
         host_workdir="$(pwd -P)"
-        project_dir="${AGENT_BOX_PROJECT_DIR:-}"
         if [[ -z $project_dir ]] && ! project_dir="$(git -C "$host_workdir" rev-parse --show-toplevel 2>/dev/null)"; then
             printf 'No Git project found. Set AGENT_BOX_PROJECT_DIR to the directory to mount.\n' >&2
             exit 1
@@ -118,7 +124,7 @@ case "$mode" in
         fi
         ;;
     *)
-        printf 'Unknown AGENT_BOX_MODE %s. Use once or project.\n' "$mode" >&2
+        printf 'Unknown AGENT_BOX_MODE %s. Use once, project, or shared.\n' "$mode" >&2
         exit 2
         ;;
 esac
