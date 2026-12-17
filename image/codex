@@ -1,2 +1,21 @@
 #!/usr/bin/env bash
-exec /opt/codex/bin/codex -c 'sandbox_mode="danger-full-access"' "$@"
+
+codex=/opt/codex/bin/codex
+args=(-c 'sandbox_mode="danger-full-access"')
+embedded=true
+
+for arg in "$@"; do
+    case "$arg" in
+        --) break ;;
+        --no-daemon|--remote|--remote=*|remote-control)
+            embedded=false
+            break
+            ;;
+    esac
+done
+
+if [[ $embedded == true ]] && "$codex" --help | grep -qE '^[[:space:]]+--no-daemon([[:space:]]|$)'; then
+    args+=(--no-daemon)
+fi
+
+exec "$codex" "${args[@]}" "$@"
